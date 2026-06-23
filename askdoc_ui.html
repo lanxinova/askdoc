@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>askdoc · 本地离线文档问答</title>
+<style>
+  :root{
+    --bg:#ffffff; --bg2:#f9f9f9; --text:#0d0d0d; --muted:#6e6e80;
+    --border:#e5e5e6; --user:#f4f4f4; --code:#f0f0f2; --codeText:#0d0d0d;
+    --accent:#10a37f; --accentText:#fff; --shadow:rgba(0,0,0,.08);
+    --avatar:#10a37f; --sysbg:#f1f1f3;
+  }
+  [data-theme="dark"]{
+    --bg:#212121; --bg2:#171717; --text:#ececec; --muted:#9b9ba6;
+    --border:#3a3a3a; --user:#323232; --code:#2a2a2a; --codeText:#ececec;
+    --accent:#10a37f; --accentText:#fff; --shadow:rgba(0,0,0,.4);
+    --avatar:#10a37f; --sysbg:#2a2a2a;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:ui-sans-serif,-apple-system,"Segoe UI",Roboto,"Microsoft YaHei UI",sans-serif;
+    display:flex; flex-direction:column; height:100vh; font-size:16px;
+  }
+  /* 顶栏 */
+  header{
+    display:flex; align-items:center; gap:10px; padding:10px 18px;
+    border-bottom:1px solid var(--border); background:var(--bg);
+    position:sticky; top:0; z-index:10; flex-wrap:wrap;
+  }
+  .brand{font-weight:600; font-size:16px; display:flex; align-items:center; gap:7px}
+  .brand .dot{width:22px;height:22px;border-radius:6px;background:var(--accent);
+    color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}
+  .doc{color:var(--muted); font-size:13px; max-width:240px;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .spacer{flex:1}
+  .ghost{
+    background:transparent; border:1px solid var(--border); color:var(--text);
+    border-radius:9px; padding:7px 12px; font-size:13px; cursor:pointer;
+    font-family:inherit; transition:.15s; display:inline-flex; align-items:center; gap:5px;
+  }
+  .ghost:hover{background:var(--bg2); border-color:var(--accent)}
+  select,input.pages{
+    font-family:inherit; font-size:13px; color:var(--text); background:var(--bg);
+    border:1px solid var(--border); border-radius:9px; padding:7px 10px; outline:none;
+  }
+  select{max-width:220px} input.pages{width:96px}
+  select:focus,input.pages:focus{border-color:var(--accent)}
+  /* 对话区 */
+  #chat{flex:1; overflow-y:auto; scroll-behavior:smooth}
+  .col{max-width:768px; margin:0 auto; padding:28px 20px 40px}
+  .row{display:flex; gap:14px; margin:22px 0; animation:fade .25s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  .row.user{justify-content:flex-end}
+  .avatar{
+    width:30px;height:30px;border-radius:50%;flex:0 0 30px;
+    display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;
+    background:var(--avatar);color:#fff;margin-top:2px;
+  }
+  /* AI: 全宽无气泡 */
+  .row.bot .content{flex:1; line-height:1.75; padding-top:3px; overflow-wrap:anywhere}
+  /* 用户: 浅灰圆角气泡靠右 */
+  .row.user .content{
+    background:var(--user); padding:11px 16px; border-radius:20px;
+    max-width:80%; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere;
+  }
+  /* 系统提示 */
+  .row.sys{justify-content:center; margin:14px 0}
+  .row.sys .content{
+    background:var(--sysbg); color:var(--muted); font-size:12.5px;
+    padding:7px 14px; border-radius:10px; max-width:92%;
+    white-space:pre-wrap; font-family:ui-monospace,Consolas,monospace; line-height:1.55;
+  }
+  /* Markdown 渲染样式 */
+  .content .p{margin:0 0 10px} .content .p:last-child{margin-bottom:0}
+  .content .h{font-weight:700; margin:14px 0 8px}
+  .content .h1{font-size:1.35em} .content .h2{font-size:1.2em}
+  .content .h3{font-size:1.08em} .content .h4{font-size:1em}
+  .content ul,.content ol{margin:6px 0 12px; padding-left:24px}
+  .content li{margin:4px 0; line-height:1.7}
+  .content b{font-weight:700}
+  .content code{background:var(--code); color:var(--codeText);
+    padding:1.5px 6px; border-radius:5px; font-family:ui-monospace,Consolas,monospace; font-size:.9em}
+  .content pre{background:var(--code); border:1px solid var(--border);
+    border-radius:10px; padding:14px 16px; overflow-x:auto; margin:10px 0}
+  .content pre code{background:none; padding:0; font-size:.88em; line-height:1.5}
+  .cursor::after{content:"●"; color:var(--accent); font-size:.7em; margin-left:2px;
+    animation:blink 1s steps(2) infinite; vertical-align:middle}
+  @keyframes blink{50%{opacity:.2}}
+  /* 空状态 */
+  .empty{text-align:center; color:var(--muted); margin-top:16vh; animation:fade .4s}
+  .empty .logo{width:54px;height:54px;border-radius:14px;background:var(--accent);
+    color:#fff;display:flex;align-items:center;justify-content:center;font-size:26px;
+    font-weight:700;margin:0 auto 18px}
+  .empty h1{font-size:24px; color:var(--text); margin:0 0 10px; font-weight:600}
+  .empty p{font-size:14px; margin:5px 0}
+  /* 回到底部 */
+  #tobottom{
+    position:fixed; left:50%; transform:translateX(-50%); bottom:118px; z-index:20;
+    width:38px;height:38px;border-radius:50%;border:1px solid var(--border);
+    background:var(--bg); color:var(--text); font-size:17px; cursor:pointer;
+    box-shadow:0 3px 12px var(--shadow); display:none;
+  }
+  #tobottom:hover{border-color:var(--accent); color:var(--accent)}
+  /* 底部输入 */
+  footer{background:var(--bg); padding:8px 0 18px}
+  .inwrap{max-width:768px; margin:0 auto; padding:0 20px}
+  .inbox{
+    display:flex; align-items:flex-end; gap:8px; background:var(--bg);
+    border:1px solid var(--border); border-radius:26px; padding:8px 8px 8px 18px;
+    box-shadow:0 2px 14px var(--shadow); transition:border-color .15s;
+  }
+  .inbox:focus-within{border-color:var(--accent)}
+  #q{
+    flex:1; resize:none; border:none; outline:none; background:transparent;
+    color:var(--text); font-family:inherit; font-size:15.5px; line-height:1.5;
+    min-height:26px; max-height:200px; padding:6px 0;
+  }
+  #send{
+    width:36px;height:36px;border-radius:50%;border:none;flex:0 0 36px;
+    background:var(--accent); color:var(--accentText); font-size:17px; cursor:pointer;
+    display:flex;align-items:center;justify-content:center; transition:.15s;
+  }
+  #send:hover{filter:brightness(1.08)}
+  #send:disabled{opacity:.35; cursor:not-allowed}
+  .hint{text-align:center; color:var(--muted); font-size:11.5px; margin-top:9px}
+  /* 设置弹窗 */
+  .primary{
+    background:var(--accent); border:1px solid var(--accent); color:#fff;
+    border-radius:9px; padding:8px 18px; font-size:13px; cursor:pointer; font-family:inherit;
+  }
+  .primary:hover{filter:brightness(1.08)}
+  .overlay{
+    position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:100;
+    display:none; align-items:center; justify-content:center; padding:20px;
+  }
+  .overlay.show{display:flex; animation:fade .15s}
+  .modal{
+    background:var(--bg); border:1px solid var(--border); border-radius:16px;
+    width:440px; max-width:100%; box-shadow:0 12px 40px var(--shadow); overflow:hidden;
+  }
+  .mhead{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:16px 20px; font-size:16px; font-weight:600; border-bottom:1px solid var(--border);
+  }
+  .mhead .x{background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer}
+  .mhead .x:hover{color:var(--text)}
+  .mbody{padding:18px 20px; display:flex; flex-direction:column; gap:7px}
+  .mbody label{font-size:13px; font-weight:600; margin-top:10px}
+  .mbody label:first-child{margin-top:0}
+  .mbody .sub{font-weight:400; color:var(--muted); font-size:11.5px; margin-left:4px}
+  .mbody select,.mbody input[type=number]{
+    font-family:inherit; font-size:14px; color:var(--text); background:var(--bg);
+    border:1px solid var(--border); border-radius:9px; padding:9px 11px; outline:none; width:100%;
+  }
+  .mbody select:focus,.mbody input:focus{border-color:var(--accent)}
+  .mbody .chk{display:flex; align-items:center; gap:8px; font-weight:400; font-size:13px; margin-top:14px}
+  .mbody .chk input{width:16px;height:16px;accent-color:var(--accent)}
+  .mfoot{display:flex; justify-content:flex-end; gap:10px; padding:14px 20px; border-top:1px solid var(--border)}
+</style>
+</head>
+<body>
+  <header>
+    <span class="brand"><span class="dot">A</span>askdoc</span>
+    <button class="ghost" onclick="newChat()">✚ 新对话</button>
+    <button class="ghost" onclick="pick()">📂 选择文档</button>
+    <span class="doc" id="docname">💬 直接对话</span>
+    <div class="spacer"></div>
+    <select id="model" title="文本模型"></select>
+    <input class="pages" id="pages" placeholder="页码 50-60" title="仅扫描/乱码PDF有效">
+    <button class="ghost" onclick="doDigest()" title="分批读完整篇并汇总重点">📖 通读全文</button>
+    <button class="ghost" onclick="openSettings()" title="设置">⚙</button>
+  </header>
+
+  <!-- 设置弹窗 -->
+  <div id="overlay" class="overlay" onclick="if(event.target===this)closeSettings()">
+    <div class="modal">
+      <div class="mhead">设置<button class="x" onclick="closeSettings()" title="关闭">✕</button></div>
+      <div class="mbody">
+        <label>主题</label>
+        <select id="setTheme">
+          <option value="system">跟随系统</option>
+          <option value="light">浅色</option>
+          <option value="dark">深色</option>
+        </select>
+
+        <label>默认模型<span class="sub">（新对话默认使用，启动时预加载这个）</span></label>
+        <select id="setModel"></select>
+
+        <label>回答最大长度<span class="sub">（token，越大回答越长越慢）</span></label>
+        <input type="number" id="setMax" min="256" max="8192" step="128">
+
+        <label class="chk"><input type="checkbox" id="setWarm">
+          启动时预加载默认模型（双击后即开始载入显存，首答更快）</label>
+      </div>
+      <div class="mfoot">
+        <button class="ghost" onclick="closeSettings()">取消</button>
+        <button class="primary" onclick="saveSettings()">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="chat">
+    <div class="col" id="msgs">
+      <div class="empty" id="empty">
+        <div class="logo">A</div>
+        <h1>有什么可以帮你的？</h1>
+        <p>直接在下方输入即可开始对话。</p>
+        <p>需要分析文档时，点上方「选择文档」加载 PDF / Word / Excel / 图片。</p>
+        <p>数据全程不出本机 · 由本地 Ollama 驱动</p>
+      </div>
+    </div>
+  </div>
+
+  <button id="tobottom" onclick="goBottom()" title="回到底部">↓</button>
+
+  <footer>
+    <div class="inwrap">
+      <div class="inbox">
+        <textarea id="q" rows="1" placeholder="发消息…（Enter 发送，Shift+Enter 换行）"></textarea>
+        <button id="send" onclick="send()" title="发送">↑</button>
+      </div>
+      <div class="hint">通读全文用于超长文档/扫描件，汇总后直接显示 · 不保存任何文件 · 内容不出本机</div>
+    </div>
+  </footer>
+
+<script>
+const msgs = document.getElementById('msgs');
+const empty = document.getElementById('empty');
+const qbox = document.getElementById('q');
+const chatEl = document.getElementById('chat');
+const toBtn = document.getElementById('tobottom');
+let loaded = false, busy = false, stick = true;
+
+/* ---------- 主题 ---------- */
+let themePref = 'system';
+const mql = matchMedia('(prefers-color-scheme: dark)');
+function resolveTheme(t){ return t==='system' ? (mql.matches?'dark':'light') : t; }
+function applyTheme(t){
+  themePref = t;
+  document.documentElement.setAttribute('data-theme', resolveTheme(t));
+}
+mql.addEventListener('change',()=>{ if(themePref==='system') applyTheme('system'); });
+applyTheme(localStorage.getItem('askdoc-theme') || 'system');  // 先用缓存避免闪烁
+
+/* ---------- 设置 ---------- */
+let SET = {defaultModel:'', theme:'system', maxTokens:2048, warmup:true};
+async function loadSettings(){
+  try{
+    const d=await (await fetch('/settings')).json();
+    SET = d.settings || SET;
+  }catch(e){}
+  applyTheme(SET.theme || 'system');
+  localStorage.setItem('askdoc-theme', SET.theme || 'system');
+}
+function openSettings(){
+  document.getElementById('setTheme').value = SET.theme || 'system';
+  document.getElementById('setMax').value = SET.maxTokens || 2048;
+  document.getElementById('setWarm').checked = SET.warmup !== false;
+  const sm=document.getElementById('setModel'); sm.innerHTML='';
+  const main=document.getElementById('model');
+  [...main.options].forEach(o=>{
+    const x=document.createElement('option'); x.value=o.value; x.textContent=o.value;
+    if(o.value===(SET.defaultModel||main.value)) x.selected=true; sm.appendChild(x);
+  });
+  document.getElementById('overlay').classList.add('show');
+}
+function closeSettings(){ document.getElementById('overlay').classList.remove('show'); }
+async function saveSettings(){
+  const body={
+    theme: document.getElementById('setTheme').value,
+    defaultModel: document.getElementById('setModel').value,
+    maxTokens: parseInt(document.getElementById('setMax').value)||2048,
+    warmup: document.getElementById('setWarm').checked,
+  };
+  applyTheme(body.theme);
+  localStorage.setItem('askdoc-theme', body.theme);
+  try{
+    const d=await (await fetch('/settings',{method:'POST',
+      headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)})).json();
+    SET = d.settings || body;
+  }catch(e){ SET = body; }
+  // 同步主对话框的模型下拉到新默认(仅纯聊天时影响, 文档模式已锁定)
+  const main=document.getElementById('model');
+  if(SET.defaultModel) main.value = SET.defaultModel;
+  closeSettings();
+}
+
+/* ---------- Markdown 渲染 ---------- */
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function inline(s){
+  return esc(s)
+    .replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>')
+    .replace(/`([^`]+)`/g,'<code>$1</code>')
+    .replace(/(^|[^*])\*([^*\n]+)\*/g,'$1<i>$2</i>');
+}
+function renderMD(src){
+  const L = src.split('\n'); let h='', i=0, ul=false, ol=false;
+  const closeL=()=>{ if(ul){h+='</ul>';ul=false;} if(ol){h+='</ol>';ol=false;} };
+  while(i<L.length){
+    let line=L[i];
+    if(line.trim().startsWith('```')){
+      closeL(); i++; let c=[];
+      while(i<L.length && !L[i].trim().startsWith('```')){ c.push(L[i]); i++; }
+      i++; h+='<pre><code>'+esc(c.join('\n'))+'</code></pre>'; continue;
+    }
+    let m;
+    if(m=line.match(/^(#{1,6})\s+(.*)$/)){
+      closeL(); const lv=Math.min(m[1].length,4);
+      h+='<div class="h h'+lv+'">'+inline(m[2])+'</div>'; i++; continue;
+    }
+    if(m=line.match(/^\s*[-*+]\s+(.*)$/)){
+      if(!ul){closeL();h+='<ul>';ul=true;} h+='<li>'+inline(m[1])+'</li>'; i++; continue;
+    }
+    if(m=line.match(/^\s*\d+[.)]\s+(.*)$/)){
+      if(!ol){closeL();h+='<ol>';ol=true;} h+='<li>'+inline(m[1])+'</li>'; i++; continue;
+    }
+    if(line.trim()===''){ closeL(); i++; continue; }
+    closeL(); h+='<div class="p">'+inline(line)+'</div>'; i++;
+  }
+  closeL(); return h;
+}
+
+/* ---------- 消息 ---------- */
+function addMsg(role, text){
+  if(empty) empty.style.display='none';
+  if(role==='user'){ stick=true; toBtn.style.display='none'; }
+  const row=document.createElement('div'); row.className='row '+role;
+  if(role==='bot'){
+    const a=document.createElement('div'); a.className='avatar'; a.textContent='AI';
+    row.appendChild(a);
+  }
+  const c=document.createElement('div'); c.className='content';
+  if(role==='bot') c.innerHTML=renderMD(text);
+  else c.textContent=text;
+  row.appendChild(c); msgs.appendChild(row); scroll();
+  return c;
+}
+function atBottom(){return chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight < 60;}
+function scroll(){ if(stick) chatEl.scrollTop=chatEl.scrollHeight; }
+function goBottom(){ stick=true; chatEl.scrollTop=chatEl.scrollHeight; toBtn.style.display='none'; }
+chatEl.addEventListener('scroll',()=>{
+  stick=atBottom(); toBtn.style.display = stick?'none':'block';
+});
+function setBusy(v){busy=v; document.getElementById('send').disabled=v;}
+
+/* ---------- 后端交互 ---------- */
+async function loadModels(){
+  try{
+    const d=await (await fetch('/models')).json();
+    const sel=document.getElementById('model'); sel.innerHTML='';
+    d.models.forEach(m=>{
+      const o=document.createElement('option'); o.value=m; o.textContent=m;
+      if(m===d.default) o.selected=true; sel.appendChild(o);
+    });
+  }catch(e){}
+}
+async function pick(){
+  if(busy) return;
+  const d=await (await fetch('/pick')).json();
+  if(d.path) await loadDoc(d.path);
+}
+async function loadDoc(path){
+  setBusy(true);
+  const sb=addMsg('sys','正在加载：'+path+' …');
+  try{
+    const d=await (await fetch('/load',{method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({path, model:document.getElementById('model').value,
+                           pages:document.getElementById('pages').value})})).json();
+    sb.textContent=(d.log||'').trim();
+    if(d.ok){
+      loaded=true;
+      document.getElementById('docname').textContent='📄 '+d.name;
+      document.getElementById('docname').title=path;
+      addMsg('sys','已加载 · '+d.mode+' · 模型 '+d.model+'，可以开始提问。');
+    }else addMsg('sys','[加载失败] 见上方信息。');
+  }catch(e){ sb.textContent='[加载出错] '+e; }
+  setBusy(false); qbox.focus();
+}
+async function streamTo(url, payload, bubble){
+  const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(payload)});
+  const reader=r.body.getReader(), dec=new TextDecoder(); let full='';
+  bubble.classList.add('cursor');
+  while(true){
+    const {done,value}=await reader.read(); if(done) break;
+    full+=dec.decode(value,{stream:true});
+    bubble.innerHTML=renderMD(full); scroll();
+  }
+  bubble.classList.remove('cursor');
+  return full;
+}
+async function send(){
+  if(busy) return;
+  const q=qbox.value.trim(); if(!q) return;
+  qbox.value=''; qbox.style.height='auto';
+  addMsg('user', q);
+  const b=addMsg('bot','');
+  setBusy(true);
+  try{ await streamTo('/chat',{q, model:document.getElementById('model').value}, b); }
+  catch(e){ b.textContent='[出错] '+e; }
+  setBusy(false); qbox.focus();
+}
+async function newChat(){
+  if(busy) return;
+  try{ await fetch('/reset'); }catch(e){}
+  location.reload();
+}
+async function doDigest(){
+  if(busy) return;
+  const path=document.getElementById('docname').title;
+  if(!path || path==='未加载文档'){ addMsg('sys','请先选择文档再通读。'); return; }
+  const goal=qbox.value.trim(); qbox.value=''; qbox.style.height='auto';
+  addMsg('user','📖 通读全文'+(goal?'（目标：'+goal+'）':''));
+  const b=addMsg('bot','');
+  setBusy(true);
+  try{
+    await streamTo('/digest',{path, goal,
+      pages:document.getElementById('pages').value,
+      model:document.getElementById('model').value}, b);
+  }catch(e){ b.textContent='[出错] '+e; }
+  setBusy(false);
+}
+
+qbox.addEventListener('keydown',e=>{
+  if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); send(); }
+});
+qbox.addEventListener('input',()=>{
+  qbox.style.height='auto'; qbox.style.height=Math.min(qbox.scrollHeight,200)+'px';
+});
+loadModels();
+loadSettings();
+</script>
+</body>
+</html>

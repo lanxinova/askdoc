@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# 运行时生成的本地设置(含本机模型偏好, 不入库)
+askdoc_settings.json
+
+# 日志与历史产物
+*.log
+*.重点.txt
+*.通读草稿.txt

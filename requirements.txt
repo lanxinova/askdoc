@@ -1,0 +1,7 @@
+# 核心依赖
+pymupdf        # PDF 文本抽取 / 扫描件渲染成图片
+python-docx    # 读取 .docx
+openpyxl       # 读取 .xlsx / .xlsm
+
+# 可选: 仅在需要读取老的 .doc 二进制格式时安装(Windows + 已装 MS Word)
+# pywin32
