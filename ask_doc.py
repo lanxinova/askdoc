@@ -705,9 +705,14 @@ def build_user_content(kind, text, question):
 
 
 def main():
+    if sys.argv[1:2] == ["clauses"]:
+        from clause_store import main as clause_main
+        return clause_main(sys.argv[2:])
+
     parser = argparse.ArgumentParser(
         prog="askdoc",
         description="本地离线文档问答 (PDF/Word/Excel/文本/图片), 全程走本地 Ollama。",
+        epilog="版本化条款库：askdoc clauses --help",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("file", help="要分析的文件路径")

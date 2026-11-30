@@ -52,6 +52,31 @@ pip install -r requirements.txt
   askdoc "文件" --model qwen3:14b             # 指定模型
   ```
 
+## 版本化条款库（命令行）
+
+条款库以本地 SQLite 保存人工核对的 UTF-8 JSON 快照，只需 Python 标准库。
+每次导入一个文档版本。输入含 `document_id`、`version` 和非空的 `clauses` 数组。每条含版本内唯一的 `clause_id`、从 1 开始的整数页码 `page` 和原文 `text`。编号与版本均使用字符串。页码和原文由导入者对照原件核实。
+
+以下使用虚构的演示条款。请从仓库目录运行：
+
+```bash
+python ask_doc.py clauses import examples/clauses/demo-v1.json
+python ask_doc.py clauses import examples/clauses/demo-v2.json
+python ask_doc.py clauses search DEMO-REG v1 "批次编号"
+python ask_doc.py clauses cite DEMO-REG v1 1.1
+python ask_doc.py clauses diff DEMO-REG v1 v2
+```
+
+`cite` 输出可直接重定向到 JSON 文件。示例结果：
+
+```json
+{"document_id":"DEMO-REG","version":"v1","clause_id":"1.1","page":1,"text":"示例入厂记录须填写批次编号。"}
+```
+
+相同版本重复导入可安全重试，原文或页码变化时须新建版本。版本比较按条款编号列出新增、删除和修改，修改项保留前后两份引用。数据库默认为当前目录的 `askdoc_clauses.sqlite3`，在子命令前传入 `--db 路径` 可更换位置。
+
+检索限定文档和版本，默认按条款号、短语和词项匹配。安装好本地 Ollama 嵌入模型并启动服务后，可使用 `search DEMO-REG v1 "到货登记" --embed-model nomic-embed-text`，将余弦相似度加入词项得分。仅凭语义命中的候选须达到 0.80 的余弦相似度，否则忽略；该经验阈值尚未针对具体模型与语料校准。嵌入仅发送至本机，每次查询重新计算，适用于小规模快照。检索命中是候选引用，使用者需核对适用性。回归测试命令为 `python -m unittest discover -v`。
+
 ## ⚙️ 设置面板（网页版）
 
 点右上角 ⚙：

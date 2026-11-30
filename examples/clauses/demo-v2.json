@@ -1,0 +1,8 @@
+{
+  "document_id": "DEMO-REG",
+  "version": "v2",
+  "clauses": [
+    {"clause_id": "1.1", "page": 2, "text": "示例入厂记录须填写批次编号和登记日期。"},
+    {"clause_id": "3.1", "page": 3, "text": "示例复核记录须填写复核日期。"}
+  ]
+}
