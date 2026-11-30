@@ -1,0 +1,8 @@
+{
+  "document_id": "DEMO-REG",
+  "version": "v1",
+  "clauses": [
+    {"clause_id": "1.1", "page": 1, "text": "示例入厂记录须填写批次编号。"},
+    {"clause_id": "2.1", "page": 2, "text": "示例台账按月整理。"}
+  ]
+}

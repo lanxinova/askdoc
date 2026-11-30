@@ -10,3 +10,6 @@ askdoc_settings.json
 *.log
 *.重点.txt
 *.通读草稿.txt
+
+# 本地条款快照
+askdoc_clauses.sqlite3*
